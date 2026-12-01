@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CampusCart — WMSU Student Vendor Map &amp; Marketplace</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Navigation Bar -->
+    <header class="topbar">
+      <div class="brand-wrap">
+        <div class="brand-crest" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="28" height="28" fill="none">
+            <path d="M18 2L32 7.5V17.5C32 25.8 26 31.8 18 34C10 31.8 4 25.8 4 17.5V7.5L18 2Z" fill="#8B1228" stroke="#F3C64F" stroke-width="2.2"/>
+            <path d="M11.5 14H24.5L23 22.5H13L11.5 14Z" fill="#F3C64F"/>
+            <circle cx="15" cy="26" r="1.7" fill="#FFFFFF"/>
+            <circle cx="21" cy="26" r="1.7" fill="#FFFFFF"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">
+            <span>CampusCart</span>
+            <span class="wmsu-pill">WMSU Students</span>
+          </div>
+          <div class="brand-sub">Western Mindanao State University • Baliwasan Campus</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Portals">
+        <button class="nav-tab active" data-view="student" id="tab-student">
+          <span class="tab-icon">🗺️</span>
+          <span>Campus Map</span>
+        </button>
+        <button class="nav-tab" data-view="vendor" id="tab-vendor">
+          <span class="tab-icon">🏪</span>
+          <span>Vendor Login</span>
+        </button>
+        <button class="nav-tab" data-view="admin" id="tab-admin">
+          <span class="tab-icon">🛡️</span>
+          <span>School Admin</span>
+          <span class="badge-count hidden" id="admin-pending-badge">0</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <div class="sync-status" id="sync-status" title="Real-time sync across laptop &amp; phone">
+          <span class="sync-dot"></span>
+          <span id="sync-label">Live Sync</span>
+        </div>
+        <button class="btn btn-outline-gold btn-sm" id="btn-phone-sync" title="Open this site on your phone">
+          📱 Phone Link
+        </button>
+      </div>
+    </header>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <!-- VIEW 1: STUDENT MAP VIEW -->
+    <main id="view-student" class="view active">
+      <section class="student-toolbar">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input
+            type="search"
+            id="student-search"
+            placeholder="Search food, coffee, printing, supplies, or vendor..."
+            autocomplete="off"
+          />
+        </div>
+        <div class="category-pills" id="category-filters" role="group" aria-label="Filter by category">
+          <button class="cat-pill active" data-cat="all">All Stalls</button>
+          <button class="cat-pill" data-cat="food">🍔 Food</button>
+          <button class="cat-pill" data-cat="drinks">🧋 Drinks</button>
+          <button class="cat-pill" data-cat="printing">🖨️ Printing</button>
+          <button class="cat-pill" data-cat="supplies">✏️ Supplies</button>
+          <button class="cat-pill" data-cat="merch">👕 Merch</button>
+          <button class="cat-pill" data-cat="services">🛠️ Services</button>
+        </div>
+      </section>
+
+      <div class="student-layout">
+        <!-- Map Panel -->
+        <div class="map-card">
+          <div class="map-header">
+            <div>
+              <strong>WMSU Interactive Vendor Map</strong>
+              <span class="map-count" id="map-vendor-count">0 approved vendors</span>
+            </div>
+            <div class="map-mode-toggle" role="group" aria-label="Map style">
+              <button class="mode-btn active" data-map-mode="blueprint" id="btn-mode-blueprint">Campus Map</button>
+              <button class="mode-btn" data-map-mode="street" id="btn-mode-street">Street Map</button>
+            </div>
+          </div>
+
+          <div class="map-stage" id="student-map-stage">
+            <!-- Built-in Interactive WMSU Campus Blueprint -->
+            <div id="blueprint-map" class="blueprint-map"></div>
+            <!-- Leaflet Street Map -->
+            <div id="leaflet-map" class="leaflet-map hidden"></div>
+          </div>
+
+          <div class="map-legend">
+            <span>Tap any icon on the map to see the vendor &amp; what they sell</span>
+            <span class="legend-verified">✓ School-Approved Vendors Only</span>
+          </div>
+        </div>
+
+        <!-- Vendor Details & Quick Directory Panel -->
+        <aside class="vendor-drawer" id="vendor-drawer">
+          <div class="drawer-empty" id="drawer-empty">
+            <div class="drawer-header-bar">
+              <h3>Approved Campus Vendors</h3>
+              <span class="muted-text" id="list-count-label">Click a pin or vendor below</span>
+            </div>
+            <div id="student-vendor-list" class="vendor-quick-list"></div>
+          </div>
+
+          <div class="drawer-detail hidden" id="drawer-detail">
+            <div class="detail-top">
+              <button class="btn btn-ghost btn-sm" id="btn-back-to-list">← All Vendors</button>
+              <span class="verified-chip">✓ WMSU Approved</span>
+            </div>
+            <div id="drawer-detail-content"></div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <!-- VIEW 2: SEPARATE VENDOR PORTAL -->
+    <main id="view-vendor" class="view hidden">
+      <!-- Vendor Auth Screen -->
+      <section id="vendor-auth-section" class="auth-container">
+        <div class="auth-card">
+          <div class="auth-header">
+            <span class="role-badge vendor">Vendor Portal</span>
+            <h2>Sell at WMSU CampusCart</h2>
+            <p>Separate vendor account required before adding products and pinning your stall location.</p>
+          </div>
+
+          <div class="auth-switch">
+            <button class="auth-switch-btn active" id="v-tab-login">Vendor Sign In</button>
+            <button class="auth-switch-btn" id="v-tab-register">Register New Vendor</button>
+          </div>
+
+          <!-- Login Form -->
+          <form id="vendor-login-form" class="form-stack">
+            <div class="form-group">
+              <label for="v-login-email">Vendor Email</label>
+              <input type="email" id="v-login-email" required placeholder="e.g. crimson.brews@wmsu.edu.ph" />
+            </div>
+            <div class="form-group">
+              <label for="v-login-password">Password</label>
+              <input type="password" id="v-login-password" required placeholder="Enter your password" />
+            </div>
+            <div class="form-error hidden" id="v-login-error"></div>
+            <button type="submit" class="btn btn-primary btn-block">Sign In as Vendor</button>
+
+            <div class="demo-hint">
+              <strong>Demo Vendor Account:</strong>
+              <code>crimson.brews@wmsu.edu.ph</code> / <code>vendor123</code>
+            </div>
+          </form>
+
+          <!-- Register Form -->
+          <form id="vendor-register-form" class="form-stack hidden">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="v-reg-name">Owner Full Name *</label>
+                <input type="text" id="v-reg-name" required placeholder="Juan Dela Cruz" />
+              </div>
+              <div class="form-group">
+                <label for="v-reg-school-id">WMSU ID / Permit #</label>
+                <input type="text" id="v-reg-school-id" placeholder="WMSU-2024-0123" />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="v-reg-email">Email Address *</label>
+                <input type="email" id="v-reg-email" required placeholder="yourname@wmsu.edu.ph" />
+              </div>
+              <div class="form-group">
+                <label for="v-reg-password">Password (min 6 chars) *</label>
+                <input type="password" id="v-reg-password" required minlength="6" placeholder="••••••••" />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="v-reg-stall">Stall / Business Name *</label>
+                <input type="text" id="v-reg-stall" required placeholder="e.g. Agila Snacks &amp; Shakes" />
+              </div>
+              <div class="form-group">
+                <label for="v-reg-category">Primary Category *</label>
+                <select id="v-reg-category" required>
+                  <option value="food">🍔 Food &amp; Snacks</option>
+                  <option value="drinks">🧋 Drinks &amp; Coffee</option>
+                  <option value="printing">🖨️ Printing &amp; Photocopy</option>
+                  <option value="supplies">✏️ School Supplies</option>
+                  <option value="merch">👕 Apparel &amp; Merch</option>
+                  <option value="services">🛠️ Student Services</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="v-reg-area">WMSU Campus Area *</label>
+                <select id="v-reg-area" required></select>
+              </div>
+              <div class="form-group">
+                <label for="v-reg-hours">Operating Hours</label>
+                <input type="text" id="v-reg-hours" value="8:00 AM - 5:00 PM" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="v-reg-note">Exact Location Details</label>
+              <input type="text" id="v-reg-note" placeholder="e.g. Near the shaded bench beside CTE entrance" />
+            </div>
+
+            <div class="form-group">
+              <label for="v-reg-contact">Contact / GCash / Messenger</label>
+              <input type="text" id="v-reg-contact" placeholder="FB / Phone number for student orders" />
+            </div>
+
+            <div class="form-group">
+              <label>Pin Your Exact Spot on WMSU Map (click on map to adjust)</label>
+              <div id="register-pin-picker" class="pin-picker-box"></div>
+              <div class="pin-coords-readout" id="reg-coords-readout"></div>
+            </div>
+
+            <div class="form-error hidden" id="v-reg-error"></div>
+            <button type="submit" class="btn btn-primary btn-block">Submit Vendor Request for School Approval</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Vendor Dashboard (Authenticated) -->
+      <section id="vendor-dashboard-section" class="dashboard-container hidden">
+        <div class="dashboard-header">
+          <div>
+            <span class="role-badge vendor">Vendor Dashboard</span>
+            <h2 id="vd-stall-title">My Stall</h2>
+            <p id="vd-owner-sub" class="muted-text"></p>
+          </div>
+          <button class="btn btn-outline btn-sm" id="btn-vendor-logout">Sign Out</button>
+        </div>
+
+        <!-- Approval Banner -->
+        <div id="vd-status-banner" class="status-banner"></div>
+
+        <div class="vendor-grid">
+          <!-- Add / Manage Products -->
+          <div class="panel-card">
+            <div class="panel-header">
+              <h3>My Products</h3>
+              <span class="muted-text" id="vd-product-count">0 items</span>
+            </div>
+
+            <form id="add-product-form" class="add-product-box">
+              <h4>Add New Product</h4>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="prod-name">Product Name *</label>
+                  <input type="text" id="prod-name" required placeholder="e.g. Iced Caramel Macchiato" />
+                </div>
+                <div class="form-group">
+                  <label for="prod-price">Price (₱ PHP) *</label>
+                  <input type="number" id="prod-price" required min="0" step="0.5" placeholder="55" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="prod-cat">Category</label>
+                  <select id="prod-cat">
+                    <option value="food">🍔 Food</option>
+                    <option value="drinks">🧋 Drinks</option>
+                    <option value="printing">🖨️ Printing</option>
+                    <option value="supplies">✏️ Supplies</option>
+                    <option value="merch">👕 Merch</option>
+                    <option value="services">🛠️ Services</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="prod-desc">Short Description</label>
+                  <input type="text" id="prod-desc" placeholder="Size, flavor, or details..." />
+                </div>
+              </div>
+              <div class="form-error hidden" id="prod-error"></div>
+              <button type="submit" class="btn btn-primary">+ Add Product (Syncs Live)</button>
+            </form>
+
+            <div id="vd-products-list" class="vd-products-list"></div>
+          </div>
+
+          <!-- Stall Location & Details -->
+          <div class="panel-card">
+            <div class="panel-header">
+              <h3>Stall Area &amp; Map Pin</h3>
+            </div>
+            <form id="vd-profile-form" class="form-stack">
+              <div class="form-group">
+                <label for="vd-stall-name">Stall Name</label>
+                <input type="text" id="vd-stall-name" required />
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="vd-category">Stall Icon Category</label>
+                  <select id="vd-category">
+                    <option value="food">🍔 Food</option>
+                    <option value="drinks">🧋 Drinks</option>
+                    <option value="printing">🖨️ Printing</option>
+                    <option value="supplies">✏️ Supplies</option>
+                    <option value="merch">👕 Merch</option>
+                    <option value="services">🛠️ Services</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="vd-area">WMSU Area</label>
+                  <select id="vd-area"></select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="vd-location-note">Location Spot Note</label>
+                <input type="text" id="vd-location-note" />
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="vd-hours">Hours</label>
+                  <input type="text" id="vd-hours" />
+                </div>
+                <div class="form-group">
+                  <label for="vd-contact">Contact Info</label>
+                  <input type="text" id="vd-contact" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Click on the WMSU Map to Move Your Pin</label>
+                <div id="dashboard-pin-picker" class="pin-picker-box"></div>
+              </div>
+              <button type="submit" class="btn btn-secondary">Save Stall Location &amp; Info</button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- VIEW 3: SCHOOL ADMIN PORTAL -->
+    <main id="view-admin" class="view hidden">
+      <!-- Admin Auth -->
+      <section id="admin-auth-section" class="auth-container">
+        <div class="auth-card">
+          <div class="auth-header">
+            <span class="role-badge admin">WMSU School Administration</span>
+            <h2>Admin Approval Portal</h2>
+            <p>Review and approve campus vendor applications before they appear on the student map.</p>
+          </div>
+
+          <form id="admin-login-form" class="form-stack">
+            <div class="form-group">
+              <label for="a-login-email">Admin Email</label>
+              <input type="email" id="a-login-email" required placeholder="admin@wmsu.edu.ph" />
+            </div>
+            <div class="form-group">
+              <label for="a-login-password">Admin Password</label>
+              <input type="password" id="a-login-password" required placeholder="Enter admin password" />
+            </div>
+            <div class="form-error hidden" id="a-login-error"></div>
+            <button type="submit" class="btn btn-primary btn-block">Sign In as School Admin</button>
+
+            <div class="demo-hint">
+              <strong>School Admin Demo Credentials:</strong>
+              <code>admin@wmsu.edu.ph</code> / <code>wmsu-admin-2026</code>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Admin Dashboard -->
+      <section id="admin-dashboard-section" class="dashboard-container hidden">
+        <div class="dashboard-header">
+          <div>
+            <span class="role-badge admin">WMSU School Admin</span>
+            <h2>Vendor Approval Center</h2>
+            <p class="muted-text">Approvals push live to every student's phone &amp; laptop immediately.</p>
+          </div>
+          <button class="btn btn-outline btn-sm" id="btn-admin-logout">Sign Out</button>
+        </div>
+
+        <div class="stats-row" id="admin-stats-row">
+          <div class="stat-card pending">
+            <span class="stat-num" id="stat-pending">0</span>
+            <span class="stat-label">Pending Requests</span>
+          </div>
+          <div class="stat-card approved">
+            <span class="stat-num" id="stat-approved">0</span>
+            <span class="stat-label">Approved &amp; Live</span>
+          </div>
+          <div class="stat-card rejected">
+            <span class="stat-num" id="stat-rejected">0</span>
+            <span class="stat-label">Declined / Suspended</span>
+          </div>
+          <div class="stat-card live">
+            <span class="stat-num" id="stat-clients">1</span>
+            <span class="stat-label">Connected Devices</span>
+          </div>
+        </div>
+
+        <div class="admin-filter-tabs">
+          <button class="admin-tab active" data-admin-filter="pending">Pending Requests</button>
+          <button class="admin-tab" data-admin-filter="approved">Approved Vendors</button>
+          <button class="admin-tab" data-admin-filter="rejected">Declined</button>
+          <button class="admin-tab" data-admin-filter="all">All</button>
+        </div>
+
+        <div id="admin-vendors-list" class="admin-vendors-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Phone Sync / LAN URL Modal -->
+  <div id="phone-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="phone-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="phone-modal-title">📱 Open CampusCart on Your Phone</h3>
+        <button class="btn btn-ghost btn-sm" id="btn-close-phone-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p>Connect your phone to the <strong>same Wi-Fi network</strong> as this laptop and open the address below. Any vendor approval or product added here will appear on your phone live!</p>
+        <div id="lan-urls-list" class="lan-urls-list"></div>
+        <div class="qr-wrap" id="phone-qr-wrap"></div>
+        <p class="muted-text small-note">Tip: If your phone cannot connect over Wi-Fi, allow Node.js through Windows Defender Firewall on Private Networks.</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="/js/map.js"></script>
+  <script src="/js/vendor.js"></script>
+  <script src="/js/admin.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

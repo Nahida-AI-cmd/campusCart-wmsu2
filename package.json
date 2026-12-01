@@ -1,0 +1,13 @@
+{
+  "name": "campuscart-wmsu",
+  "version": "1.0.0",
+  "description": "CampusCart — Real-time campus vendor map & marketplace for Western Mindanao State University (WMSU) students",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/api.test.js"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

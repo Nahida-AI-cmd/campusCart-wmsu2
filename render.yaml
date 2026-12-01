@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: campuscart-wmsu
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.15.0
+      - key: DATA_DIR
+        value: /tmp/campuscart-data
+      - key: CAMPUSCART_SECRET
+        generateValue: true
+      - key: WMSU_ADMIN_EMAIL
+        value: admin@wmsu.edu.ph
+      - key: WMSU_ADMIN_PASSWORD
+        value: wmsu-admin-2026
+    # Note: Render Free web services use ephemeral storage (resets on redeploy or sleep,
+    # and CampusCart auto-reinitializes SQLite with seed data on startup).
+    # If you upgrade to a paid plan, attach a disk mounted at /var/data and set DATA_DIR=/var/data:
+    # disk:
+    #   name: campuscart-data
+    #   mountPath: /var/data
+    #   sizeGB: 1
